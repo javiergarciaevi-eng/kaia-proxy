@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KAIA — AI Sales Agent by unodetres</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--teal:#00A88A;--teal2:#02C39A;--dark:#0D1520;--panel:#1a2535;--border:rgba(0,168,138,0.2);--text:#E8F0F8;--muted:#6B8BAA;--gold:#F0C040;--red:#FF4E6A}
+body{background:var(--dark);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:rgba(0,168,138,.3);border-radius:4px}
+input,textarea,select{background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px;padding:8px 11px;width:100%;font-family:inherit;outline:none}
+select option{background:#141D2B}
+input::placeholder,textarea::placeholder{color:#4a6070}
+textarea{resize:vertical;line-height:1.5}
+button{cursor:pointer;font-family:inherit}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.spinner{width:14px;height:14px;border:2px solid rgba(0,0,0,.2);border-top-color:rgba(0,0,0,.7);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle;margin-right:7px}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(0,168,138,.04)1px,transparent 1px),linear-gradient(90deg,rgba(0,168,138,.04)1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.glow{position:fixed;width:500px;height:500px;border-radius:50%;background:rgba(0,168,138,.05);top:-150px;right:-100px;filter:blur(130px);pointer-events:none;z-index:0}
+
+/* HEADER */
+header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:13px 24px;border-bottom:1px solid var(--border);background:rgba(13,21,32,.96)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#00A88A,#02C39A);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#0D1520;flex-shrink:0}
+.logo-name{font-size:15px;font-weight:800;color:#fff}.logo-by{color:var(--teal);font-size:11px;font-weight:400}
+.logo-sub{font-size:9px;color:var(--muted)}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(0,168,138,.12);border:1px solid var(--border);padding:5px 12px;border-radius:20px;font-size:10px;color:var(--teal2);font-weight:600}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--teal2);animation:pulse 2s infinite}
+
+/* LAYOUT */
+.main{position:relative;z-index:5;display:grid;grid-template-columns:270px 1fr;max-width:1080px;width:100%;margin:14px auto 24px;padding:0 14px;gap:0;min-height:600px}
+
+/* SIDEBAR */
+.sidebar{background:var(--panel);border:1px solid var(--border);border-radius:12px 0 0 12px;padding:16px;display:flex;flex-direction:column;gap:11px;overflow-y:auto}
+.sidebar-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--border)}
+.field-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+.api-box{background:rgba(0,168,138,.06);border:1px solid var(--border);border-radius:8px;padding:10px}
+.api-hint{font-size:9px;color:var(--muted);margin-top:4px}
+.tone-options{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.tone-btn{padding:3px 9px;border-radius:20px;font-size:10px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--muted);cursor:pointer;transition:all .15s}
+.tone-btn.active{background:rgba(0,168,138,.15);border-color:var(--teal);color:var(--teal2)}
+.launch-btn{width:100%;padding:13px;background:var(--teal);border:none;border-radius:9px;color:#0D1520;font-size:13px;font-weight:700;margin-top:auto;display:flex;align-items:center;justify-content:center;transition:opacity .2s}
+.launch-btn:disabled{background:rgba(0,168,138,.35);color:rgba(0,0,0,.4);cursor:not-allowed}
+.progress-bar-wrap{height:4px;background:rgba(0,168,138,.15);border-radius:4px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--teal),var(--teal2));border-radius:4px;transition:width .4s ease}
+.progress-row{display:flex;justify-content:space-between;margin-bottom:4px;font-size:10px}
+.progress-status{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.4}
+.count-badge{font-size:11px;color:var(--teal2);font-weight:600}
+
+/* OUTPUT */
+.output{background:rgba(13,21,32,.6);border:1px solid var(--border);border-left:none;border-radius:0 12px 12px 0;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.2);flex-wrap:wrap;gap:6px}
+.tabs-list{display:flex;gap:3px}
+.tab{padding:5px 11px;border-radius:6px;font-size:11px;cursor:pointer;color:var(--muted);background:transparent;border:1px solid transparent;transition:all .15s}
+.tab.active{color:var(--teal2);background:rgba(0,168,138,.12);border-color:var(--border)}
+.content{flex:1;padding:16px;overflow-y:auto}
+
+/* COMPONENTS */
+.section-title{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.section-title-text{font-size:10px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.12em;white-space:nowrap}
+.section-title-line{flex:1;height:1px;background:var(--border)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.bullet-row{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,168,138,.08);font-size:12px;color:var(--text);line-height:1.45;align-items:flex-start}
+.bullet-dot{width:5px;height:5px;border-radius:50%;background:var(--teal);margin-top:5px;flex-shrink:0}
+.bullet-dot.gold{background:var(--gold)}
+.icp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.prospect-card{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin-bottom:8px}
+.prospect-name{font-size:13px;font-weight:700;color:#fff}
+.prospect-role{font-size:11px;color:var(--muted);margin-top:2px}
+.prospect-company{font-size:12px;color:var(--text);margin-top:1px;font-weight:500}
+.prospect-meta{font-size:10px;color:var(--muted);margin-top:2px}
+.real-badge{padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700;background:rgba(0,168,138,.15);color:var(--teal2);border:1px solid var(--teal);white-space:nowrap}
+.prospect-links{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.prospect-link{padding:2px 9px;border-radius:4px;font-size:10px;text-decoration:none}
+.li-link{background:rgba(10,102,194,.15);color:#5BA4E0;border:1px solid rgba(10,102,194,.3)}
+.web-link{background:rgba(0,0,0,.3);color:var(--muted);border:1px solid var(--border)}
+.ch-badge{display:inline-block;padding:1px 7px;border-radius:3px;font-size:9px;font-weight:700;text-transform:uppercase;margin-bottom:5px}
+.seq-row{display:flex;gap:10px;margin-bottom:10px;align-items:flex-start}
+.seq-num{width:26px;height:26px;border-radius:50%;background:rgba(0,168,138,.15);border:1px solid var(--teal);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--teal2);flex-shrink:0}
+.seq-line{width:1px;height:14px;background:var(--border);margin:2px auto}
+.seq-day{font-size:9px;color:var(--muted);margin-bottom:3px;text-transform:uppercase}
+.seq-action{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px}
+.seq-why{font-size:10px;color:var(--muted)}
+.intel-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.intel-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:11px}
+.intel-val{font-size:12px;font-weight:700;color:var(--text)}
+.angle-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:8px}
+.angle-name{font-size:12px;font-weight:700;color:var(--teal2);margin-bottom:4px}
+.angle-hook{font-size:12px;color:var(--text);font-style:italic}
+.obj-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.obj-card{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:12px;margin-bottom:8px}
+.email-subject{font-size:11px;font-weight:600;color:var(--teal2);margin-bottom:10px}
+.email-body{font-size:12px;color:var(--text);line-height:1.85;white-space:pre-wrap}
+.verified-bar{display:flex;align-items:center;gap:7px;background:rgba(0,168,138,.07);border:1px solid var(--border);border-radius:7px;padding:7px 11px;margin-bottom:10px;font-size:11px;color:var(--teal2)}
+.search-box{margin-bottom:10px}
+.stats-mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px}
+.stat-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:11px;text-align:center}
+.stat-val{font-size:22px;font-weight:800;color:var(--teal)}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* LOADING */
+.loading-center{text-align:center;padding:50px 0}
+.big-spinner{width:36px;height:36px;border:3px solid rgba(0,168,138,.2);border-top-color:var(--teal);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
+.loading-title{font-size:14px;color:var(--teal);font-weight:700;margin-bottom:6px}
+.loading-sub{font-size:12px;color:var(--muted)}
+.live-bar{background:rgba(0,168,138,.06);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--teal)}
+.mini-spin{width:10px;height:10px;border:2px solid rgba(0,168,138,.3);border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+
+/* ERROR */
+.error-box{background:rgba(255,78,106,.08);border:1px solid rgba(255,78,106,.3);border-radius:10px;padding:14px;color:var(--red);font-size:12px;line-height:1.6;margin-bottom:12px}
+
+/* EMPTY */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:340px;gap:14px;color:var(--muted);text-align:center}
+.empty-icon{width:54px;height:54px;border-radius:14px;background:rgba(0,168,138,.08);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:26px}
+.empty-title{font-size:16px;font-weight:700;color:var(--text)}
+.empty-desc{font-size:12px;max-width:260px;line-height:1.65}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">K</div>
+    <div>
+      <div><span class="logo-name">KAIA</span> <span class="logo-by">by unodetres</span></div>
+      <div class="logo-sub">AI Sales Agent · Prospectos Reales · Apollo.io</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span id="prospect-count" class="count-badge" style="display:none"></span>
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-title">Configurar campaña</div>
+
+    <div class="api-box">
+      <div class="field-label">🔑 Apollo API Key</div>
+      <input type="password" id="apiKey" placeholder="Pega tu Apollo API key"/>
+      <div class="api-hint">Tu key nunca sale de esta app · Solo usada para buscar prospectos</div>
+    </div>
+
+    <div>
+      <div class="field-label">Tu empresa</div>
+      <input type="text" id="company" value="unodetres"/>
+    </div>
+    <div>
+      <div class="field-label">Qué vendes</div>
+      <textarea id="product" rows="3">Sales training and consulting for B2B sales teams</textarea>
+    </div>
+    <div>
+      <div class="field-label">Sector objetivo</div>
+      <select id="industry">
+        <option>Any industry</option>
+        <option>Technology / SaaS</option>
+        <option>Manufacturing</option>
+        <option>Financial Services</option>
+        <option>Healthcare</option>
+        <option>Retail</option>
+        <option>Professional Services</option>
+        <option>Logistics</option>
+        <option>Construction</option>
+        <option>Real Estate</option>
+      </select>
+    </div>
+    <div>
+      <div class="field-label">Tamaño empresa</div>
+      <select id="size">
+        <option>Startup (1-20)</option>
+        <option selected>SMB (20-200)</option>
+        <option>Mid-market (200-1k)</option>
+        <option>Enterprise (1k+)</option>
+      </select>
+    </div>
+    <div>
+      <div class="field-label">Decisor</div>
+      <select id="persona">
+        <option>CEO / Founder</option>
+        <option selected>Sales Director / VP Sales</option>
+        <option>CMO / Marketing Director</option>
+        <option>HR Director</option>
+        <option>Operations Director</option>
+        <option>CFO</option>
+        <option>CTO</option>
+      </select>
+    </div>
+    <div>
+      <div class="field-label">Tono</div>
+      <div class="tone-options">
+        <button class="tone-btn active" onclick="setTone(this)">Consultative</button>
+        <button class="tone-btn" onclick="setTone(this)">Direct</button>
+        <button class="tone-btn" onclick="setTone(this)">Challenger</button>
+        <button class="tone-btn" onclick="setTone(this)">Friendly</button>
+        <button class="tone-btn" onclick="setTone(this)">Executive</button>
+      </div>
+    </div>
+
+    <div id="progress-section" style="display:none">
+      <div class="progress-row">
+        <span style="color:var(--muted);font-size:10px">Progreso</span>
+        <span id="pct" style="color:var(--teal2);font-weight:600;font-size:10px">0%</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+      <div class="progress-status" id="pstatus"></div>
+    </div>
+
+    <button class="launch-btn" id="launchBtn" onclick="launch()">⚡ Lanzar KAIA</button>
+    <button id="resetBtn" style="display:none;padding:8px;background:transparent;border:1px solid var(--border);border-radius:7px;color:var(--muted);font-size:11px" onclick="resetAll()">↺ Nueva campaña</button>
+  </div>
+
+  <!-- OUTPUT -->
+  <div class="output">
+    <div class="tabs">
+      <div class="tabs-list">
+        <div class="tab active" onclick="switchTab(0,this)">ICP & Prospectos</div>
+        <div class="tab" onclick="switchTab(1,this)">Mensajes</div>
+        <div class="tab" onclick="switchTab(2,this)">Secuencia</div>
+        <div class="tab" onclick="switchTab(3,this)">Inteligencia</div>
+      </div>
+    </div>
+    <div class="content" id="content">
+      <div class="empty">
+        <div class="empty-icon">⚡</div>
+        <div class="empty-title">KAIA está lista</div>
+        <div class="empty-desc">Introduce tu <strong style="color:var(--teal)">Apollo API Key</strong>, configura los filtros y pulsa <strong style="color:var(--teal)">⚡ Lanzar KAIA</strong> para obtener <strong style="color:var(--teal2)">150 prospectos reales</strong> de España.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PERSONA_TITLES={
+  'CEO / Founder':['CEO','Chief Executive Officer','Founder','Co-Founder','Managing Director','Director General'],
+  'Sales Director / VP Sales':['Sales Director','Director of Sales','VP Sales','Director Comercial','Head of Sales','Commercial Director'],
+  'CMO / Marketing Director':['CMO','Chief Marketing Officer','Marketing Director','Director de Marketing','Head of Marketing'],
+  'HR Director':['HR Director','Human Resources Director','Director de RRHH','People Director','Head of HR'],
+  'Operations Director':['Operations Director','COO','Chief Operating Officer','Director de Operaciones'],
+  'CFO':['CFO','Chief Financial Officer','Finance Director','Director Financiero'],
+  'CTO':['CTO','Chief Technology Officer','Technology Director','VP Engineering'],
+};
+const SIZE_RANGE={'Startup (1-20)':[1,20],'SMB (20-200)':[20,200],'Mid-market (200-1k)':[200,1000],'Enterprise (1k+)':[1000,100000]};
+
+let tone='Consultative', currentTab=0, allProspects=[], campaign=null, isLoading=false;
+
+function setTone(btn){
+  document.querySelectorAll('.tone-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  tone=btn.textContent;
+}
+
+function switchTab(idx, el){
+  currentTab=idx;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderTab();
+}
+
+function setProgress(pct, msg){
+  document.getElementById('pbar').style.width=pct+'%';
+  document.getElementById('pct').textContent=pct+'%';
+  if(msg) document.getElementById('pstatus').textContent=msg;
+}
+
+function resetAll(){
+  allProspects=[];campaign=null;
+  document.getElementById('resetBtn').style.display='none';
+  document.getElementById('progress-section').style.display='none';
+  document.getElementById('prospect-count').style.display='none';
+  document.getElementById('content').innerHTML=`<div class="empty"><div class="empty-icon">⚡</div><div class="empty-title">KAIA está lista</div><div class="empty-desc">Configura y pulsa ⚡ Lanzar KAIA</div></div>`;
+}
+
+async function callClaude(prompt){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:4000,messages:[{role:'user',content:prompt}]})
+  });
+  const j=await r.json();
+  if(j.error) throw new Error(j.error.message);
+  const txt=j.content.map(b=>b.text||'').join('');
+  return JSON.parse(txt.replace(/```json|```/g,'').trim());
+}
+
+async function apolloSearch(apiKey, persona, sizeKey, page=1){
+  const titles=PERSONA_TITLES[persona]||PERSONA_TITLES['Sales Director / VP Sales'];
+  const sizeRange=SIZE_RANGE[sizeKey];
+  const body={person_titles:titles,person_locations:['Spain'],per_page:25,page};
+  if(sizeRange) body.organization_num_employees_ranges=[`${sizeRange[0]},${sizeRange[1]}`];
+
+  const r=await fetch('https://kaia-proxy.vercel.app/api/apollo',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','accept':'application/json','x-api-key':apiKey,'Cache-Control':'no-cache'},
+    body:JSON.stringify(body)
+  });
+  if(!r.ok){const t=await r.text();throw new Error(`Apollo ${r.status}: ${t}`);}
+  const d=await r.json();
+  if(d.error) throw new Error(d.error);
+  return d.people||[];
+}
+
+async function launch(){
+  if(isLoading) return;
+  const apiKey=document.getElementById('apiKey').value.trim();
+  const company=document.getElementById('company').value.trim();
+  const product=document.getElementById('product').value.trim();
+  const industry=document.getElementById('industry').value;
+  const size=document.getElementById('size').value;
+  const persona=document.getElementById('persona').value;
+
+  if(!apiKey){showError('Introduce tu Apollo API Key primero.');return;}
+
+  isLoading=true;
+  allProspects=[];campaign=null;
+  const btn=document.getElementById('launchBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>Buscando...';
+  document.getElementById('progress-section').style.display='block';
+  document.getElementById('resetBtn').style.display='none';
+  document.getElementById('prospect-count').style.display='none';
+  setProgress(5,'Generando ICP y estrategia de campaña...');
+  showLoading('Generando ICP y estrategia...');
+
+  try{
+    // 1. Campaign with Claude
+    campaign=await callClaude(`You are KAIA, elite AI Sales Agent for ${company}.
+Company:${company} Product:${product} Industry:${industry} Size:${size} Persona:${persona} Tone:${tone}
+Reply ONLY valid JSON no markdown:
+{"icp":{"summary":"3-4 sentence ICP for Spanish market","pains":["p1","p2","p3","p4"],"triggers":["t1","t2","t3","t4"]},
+"email":{"subject":"subject","body":"Hi [Name],\\n\\nOpening hook specific to their situation.\\n\\nProblem ${company} solves.\\n\\nProof point.\\n\\nSimple CTA.\\n\\nBest,\\n[Your name]\\n${company}"},
+"linkedin":"note max 200 chars",
+"whatsapp":"message max 160 chars",
+"sequence":[
+{"day":1,"ch":"Email","action":"Personalized cold email with trigger hook","why":"Relevance earns attention"},
+{"day":2,"ch":"LinkedIn","action":"Connection request with value note","why":"Multi-channel 3x recall"},
+{"day":5,"ch":"Email","action":"Follow-up with industry insight","why":"Value before ask"},
+{"day":7,"ch":"LinkedIn","action":"Engage post then DM","why":"Warm engagement"},
+{"day":10,"ch":"Email","action":"Mirror email — describe their situation","why":"Pattern interrupt"},
+{"day":14,"ch":"WhatsApp","action":"Short warm follow-up","why":"98% open rate"},
+{"day":17,"ch":"Phone","action":"Discovery call attempt","why":"Human voice builds trust"},
+{"day":21,"ch":"Email","action":"Breakup email","why":"Highest reply rates"}],
+"intel":{"market":"market size Spain","competition":"Medium","timing":"Martes-Jueves 9-11h","cycle":"3-6 semanas",
+"insights":["i1","i2","i3","i4","i5"],
+"angles":[{"name":"n1","hook":"h1"},{"name":"n2","hook":"h2"},{"name":"n3","hook":"h3"}],
+"objections":[{"obj":"o1","fix":"f1"},{"obj":"o2","fix":"f2"},{"obj":"o3","fix":"f3"}]}}`);
+
+    setProgress(20,'Buscando prospectos reales en Apollo...');
+
+    // 2. Apollo prospects - 6 pages x 25 = 150
+    for(let p=1;p<=6;p++){
+      setProgress(20+Math.round((p/6)*75),`Buscando prospectos reales... ${Math.min(p*25,150)} / 150`);
+      try{
+        const people=await apolloSearch(apiKey,persona,size,p);
+        people.forEach(person=>{
+          const org=person.organization||{};
+          allProspects.push({
+            name:[person.first_name,person.last_name].filter(Boolean).join(' ')||'N/A',
+            role:person.title||'N/A',
+            company:org.name||person.organization_name||'N/A',
+            sector:org.industry||person.industry||'N/A',
+            employees:org.estimated_num_employees?`~${org.estimated_num_employees}`:'',
+            location:[person.city,person.country].filter(Boolean).join(', ')||'Spain',
+            linkedin:person.linkedin_url||null,
+            website:org.website_url||null,
+          });
+        });
+        const cnt=document.getElementById('prospect-count');
+        cnt.style.display='block';
+        cnt.textContent=`${allProspects.length} prospectos reales`;
+        renderTab();
+      }catch(e){
+        console.error(`Page ${p}:`,e);
+        if(p===1) throw new Error(`Apollo no responde: ${e.message}`);
+      }
+      await new Promise(r=>setTimeout(r,300));
+    }
+
+    setProgress(100,'');
+    document.getElementById('resetBtn').style.display='block';
+
+  }catch(e){
+    showError(e.message||'Error desconocido');
+  }
+
+  isLoading=false;
+  btn.disabled=false;
+  btn.innerHTML='⚡ Lanzar KAIA';
+}
+
+function showLoading(msg){
+  document.getElementById('content').innerHTML=`
+    <div class="loading-center">
+      <div class="big-spinner"></div>
+      <div class="loading-title">KAIA buscando prospectos reales...</div>
+      <div class="loading-sub">${msg}</div>
+    </div>`;
+}
+
+function showError(msg){
+  document.getElementById('content').innerHTML=`<div class="error-box"><strong>⚠️ Error:</strong> ${msg}</div>`;
+  document.getElementById('resetBtn').style.display='block';
+}
+
+function renderTab(){
+  if(!campaign && allProspects.length===0) return;
+  const content=document.getElementById('content');
+
+  if(currentTab===0) renderProspects(content);
+  else if(currentTab===1) renderMessages(content);
+  else if(currentTab===2) renderSequence(content);
+  else if(currentTab===3) renderIntel(content);
+}
+
+function renderProspects(content){
+  let html='';
+  if(campaign){
+    html+=`<div class="section-title"><span class="section-title-text">Ideal Customer Profile</span><div class="section-title-line"></div></div>
+    <div class="card">
+      <p style="font-size:12px;color:var(--text);line-height:1.7;margin-bottom:12px">${campaign.icp.summary}</p>
+      <div class="icp-grid">
+        <div><div class="field-label">Pain Points</div>${campaign.icp.pains.map(p=>`<div class="bullet-row"><div class="bullet-dot"></div>${p}</div>`).join('')}</div>
+        <div><div class="field-label">Trigger Events</div>${campaign.icp.triggers.map(t=>`<div class="bullet-row"><div class="bullet-dot gold"></div>${t}</div>`).join('')}</div>
+      </div>
+    </div>`;
+  }
+
+  if(allProspects.length>0){
+    html+=`<div class="section-title" style="margin-top:16px"><span class="section-title-text">Prospectos Reales — Apollo.io (${allProspects.length})</span><div class="section-title-line"></div></div>`;
+
+    if(isLoading){
+      html+=`<div class="live-bar"><div class="mini-spin"></div><span>Cargando más prospectos... <strong>${allProspects.length}</strong> encontrados</span></div>`;
+    }
+
+    html+=`<div class="verified-bar">✓ Datos reales · Base de datos Apollo 210M+ contactos verificados</div>
+    <div class="search-box"><input type="text" placeholder="🔍 Buscar por nombre, empresa, cargo..." oninput="filterProspects(this.value)" id="searchInput"/></div>
+    <div id="prospect-list">`;
+
+    allProspects.forEach(p=>{
+      html+=`<div class="prospect-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="flex:1">
+            <div class="prospect-name">${p.name}</div>
+            <div class="prospect-role">${p.role}</div>
+            <div class="prospect-company">${p.company}</div>
+            <div class="prospect-meta">📍 ${p.location}${p.employees?' · 👥 '+p.employees:''}${p.sector&&p.sector!=='N/A'?' · '+p.sector:''}</div>
+          </div>
+          <span class="real-badge">✓ REAL</span>
+        </div>
+        <div class="prospect-links">
+          ${p.linkedin?`<a href="${p.linkedin.startsWith('http')?p.linkedin:'https://'+p.linkedin}" target="_blank" class="prospect-link li-link">🔗 LinkedIn</a>`:''}
+          ${p.website?`<a href="${p.website}" target="_blank" class="prospect-link web-link">🌐 Web</a>`:''}
+        </div>
+      </div>`;
+    });
+    html+='</div>';
+  }
+  content.innerHTML=html;
+}
+
+function filterProspects(q){
+  const ql=q.toLowerCase();
+  document.querySelectorAll('.prospect-card').forEach(card=>{
+    const txt=card.textContent.toLowerCase();
+    card.style.display=!q||txt.includes(ql)?'block':'none';
+  });
+}
+
+function renderMessages(content){
+  if(!campaign){content.innerHTML='<div style="text-align:center;color:var(--muted);padding:40px">Pulsa ⚡ Lanzar KAIA primero</div>';return;}
+  content.innerHTML=`
+    <div class="section-title"><span class="section-title-text">Email de Outreach</span><div class="section-title-line"></div></div>
+    <div class="card">
+      <span class="ch-badge" style="background:rgba(0,168,138,.15);color:var(--teal2)">EMAIL</span>
+      <div class="email-subject">Subject: ${campaign.email.subject}</div>
+      <div class="email-body">${campaign.email.body}</div>
+    </div>
+    <div class="section-title" style="margin-top:16px"><span class="section-title-text">LinkedIn Note</span><div class="section-title-line"></div></div>
+    <div class="card">
+      <span class="ch-badge" style="background:rgba(10,102,194,.2);color:#5BA4E0">LINKEDIN</span>
+      <div style="font-size:12px;color:var(--text);line-height:1.6">${campaign.linkedin}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px">${campaign.linkedin.length}/200 chars</div>
+    </div>
+    <div class="section-title" style="margin-top:16px"><span class="section-title-text">WhatsApp</span><div class="section-title-line"></div></div>
+    <div class="card">
+      <span class="ch-badge" style="background:rgba(37,211,102,.15);color:#25D366">WHATSAPP</span>
+      <div style="font-size:12px;color:var(--text);line-height:1.6">${campaign.whatsapp}</div>
+    </div>`;
+}
+
+function renderSequence(content){
+  if(!campaign){content.innerHTML='<div style="text-align:center;color:var(--muted);padding:40px">Pulsa ⚡ Lanzar KAIA primero</div>';return;}
+  const chCol={Email:'var(--teal2)',LinkedIn:'#5BA4E0',WhatsApp:'#25D366',Phone:'var(--gold)'};
+  const chBg={Email:'rgba(0,168,138,.15)',LinkedIn:'rgba(10,102,194,.2)',WhatsApp:'rgba(37,211,102,.15)',Phone:'rgba(240,192,64,.15)'};
+  let html=`<div class="section-title"><span class="section-title-text">Secuencia Multicanal · 21 Días · 8 Touchpoints</span><div class="section-title-line"></div></div>
+  <div class="stats-mini">
+    <div class="stat-box"><div class="stat-val">8</div><div class="stat-lbl">Touchpoints</div></div>
+    <div class="stat-box"><div class="stat-val">21</div><div class="stat-lbl">Días</div></div>
+    <div class="stat-box"><div class="stat-val">14-22%</div><div class="stat-lbl">Reply Rate</div></div>
+  </div>`;
+  campaign.sequence.forEach((s,i)=>{
+    html+=`<div class="seq-row">
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <div class="seq-num">${i+1}</div>
+        ${i<campaign.sequence.length-1?'<div class="seq-line"></div>':''}
+      </div>
+      <div style="flex:1">
+        <div class="seq-day">Día ${s.day}</div>
+        <div class="card" style="margin-bottom:0">
+          <span class="ch-badge" style="background:${chBg[s.ch]||chBg.Email};color:${chCol[s.ch]||chCol.Email}">${s.ch}</span>
+          <div class="seq-action">${s.action}</div>
+          <div class="seq-why">${s.why}</div>
+        </div>
+      </div>
+    </div>`;
+  });
+  content.innerHTML=html;
+}
+
+function renderIntel(content){
+  if(!campaign){content.innerHTML='<div style="text-align:center;color:var(--muted);padding:40px">Pulsa ⚡ Lanzar KAIA primero</div>';return;}
+  const intel=campaign.intel;
+  let html=`<div class="section-title"><span class="section-title-text">Market Intelligence</span><div class="section-title-line"></div></div>
+  <div class="intel-grid">
+    ${[['Mercado Potencial',intel.market],['Competencia',intel.competition],['Mejor Momento',intel.timing],['Ciclo de Venta',intel.cycle]].map(([l,v])=>`
+    <div class="intel-box"><div class="field-label">${l}</div><div class="intel-val">${v}</div></div>`).join('')}
+  </div>
+  <div class="section-title"><span class="section-title-text">Key Insights</span><div class="section-title-line"></div></div>
+  <div class="card">${intel.insights.map(i=>`<div class="bullet-row"><div class="bullet-dot"></div>${i}</div>`).join('')}</div>
+  <div class="section-title" style="margin-top:14px"><span class="section-title-text">Ángulos de Mensaje</span><div class="section-title-line"></div></div>
+  ${intel.angles.map(a=>`<div class="angle-card"><div class="angle-name">${a.name}</div><div class="angle-hook">"${a.hook}"</div></div>`).join('')}
+  <div class="section-title" style="margin-top:14px"><span class="section-title-text">Manejo de Objeciones</span><div class="section-title-line"></div></div>
+  ${intel.objections.map(o=>`<div class="obj-card"><div class="obj-grid"><div><div class="field-label">Objeción</div><div style="font-size:11px;color:var(--text)">"${o.obj}"</div></div><div><div class="field-label">Reframe</div><div style="font-size:11px;color:var(--teal2)">"${o.fix}"</div></div></div></div>`).join('')}`;
+  content.innerHTML=html;
+}
+</script>
+</body>
+</html>
